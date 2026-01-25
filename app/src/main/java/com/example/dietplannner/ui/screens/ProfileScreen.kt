@@ -15,9 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.dietplannner.data.entities.ActivityLevel
-import com.example.dietplannner.data.entities.DietGoal
+import com.example.dietplannner.data.entities.DietPreference
 import com.example.dietplannner.data.entities.Gender
 import com.example.dietplannner.data.entities.UserProfile
+import com.example.dietplannner.data.entities.WeightLossType
 import com.example.dietplannner.util.BMICategory
 import com.example.dietplannner.util.NutritionCalculator
 import com.example.dietplannner.util.NutritionTargets
@@ -35,15 +36,17 @@ fun ProfileScreen(
     var gender by remember(userProfile) { mutableStateOf(userProfile?.gender ?: Gender.MALE) }
     var heightCm by remember(userProfile) { mutableStateOf(userProfile?.heightCm?.toString() ?: "170") }
     var weightKg by remember(userProfile) { mutableStateOf(userProfile?.weightKg?.toString() ?: "70") }
-    var goalWeightKg by remember(userProfile) { mutableStateOf(userProfile?.goalWeightKg?.toString() ?: "70") }
+    var goalWeightKg by remember(userProfile) { mutableStateOf(userProfile?.goalWeightKg?.toString() ?: "65") }
     var activityLevel by remember(userProfile) { mutableStateOf(userProfile?.activityLevel ?: ActivityLevel.MODERATE) }
-    var goal by remember(userProfile) { mutableStateOf(userProfile?.goal ?: DietGoal.MAINTAIN) }
+    var weightLossType by remember(userProfile) { mutableStateOf(userProfile?.weightLossType ?: WeightLossType.BALANCED_WEIGHT_LOSS) }
+    var dietPreference by remember(userProfile) { mutableStateOf(userProfile?.dietPreference ?: DietPreference.PAKISTANI_FOOD) }
 
     var showActivityDropdown by remember { mutableStateOf(false) }
-    var showGoalDropdown by remember { mutableStateOf(false) }
+    var showWeightLossTypeDropdown by remember { mutableStateOf(false) }
+    var showDietPreferenceDropdown by remember { mutableStateOf(false) }
 
     // Calculate preview targets
-    val previewProfile = remember(name, age, gender, heightCm, weightKg, activityLevel, goal) {
+    val previewProfile = remember(name, age, gender, heightCm, weightKg, activityLevel, weightLossType, dietPreference) {
         try {
             UserProfile(
                 name = name,
@@ -51,9 +54,11 @@ fun ProfileScreen(
                 gender = gender,
                 heightCm = heightCm.toFloatOrNull() ?: 170f,
                 weightKg = weightKg.toFloatOrNull() ?: 70f,
-                goalWeightKg = goalWeightKg.toFloatOrNull() ?: 70f,
+                goalWeightKg = goalWeightKg.toFloatOrNull() ?: 65f,
                 activityLevel = activityLevel,
-                goal = goal
+                weightLossType = weightLossType,
+                dietPreference = dietPreference,
+                onboardingCompleted = userProfile?.onboardingCompleted ?: true
             )
         } catch (e: Exception) {
             null
@@ -242,31 +247,73 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Diet Goal
+                    // Weight Loss Type
                     ExposedDropdownMenuBox(
-                        expanded = showGoalDropdown,
-                        onExpandedChange = { showGoalDropdown = it }
+                        expanded = showWeightLossTypeDropdown,
+                        onExpandedChange = { showWeightLossTypeDropdown = it }
                     ) {
                         OutlinedTextField(
-                            value = goal.displayName,
+                            value = weightLossType.displayName,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Diet Goal") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showGoalDropdown) },
+                            label = { Text("Weight Loss Approach") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showWeightLossTypeDropdown) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .menuAnchor()
                         )
                         ExposedDropdownMenu(
-                            expanded = showGoalDropdown,
-                            onDismissRequest = { showGoalDropdown = false }
+                            expanded = showWeightLossTypeDropdown,
+                            onDismissRequest = { showWeightLossTypeDropdown = false }
                         ) {
-                            DietGoal.entries.forEach { g ->
+                            WeightLossType.entries.forEach { type ->
                                 DropdownMenuItem(
-                                    text = { Text(g.displayName) },
+                                    text = {
+                                        Column {
+                                            Text(type.displayName)
+                                            Text(
+                                                text = type.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
                                     onClick = {
-                                        goal = g
-                                        showGoalDropdown = false
+                                        weightLossType = type
+                                        showWeightLossTypeDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Diet Preference
+                    ExposedDropdownMenuBox(
+                        expanded = showDietPreferenceDropdown,
+                        onExpandedChange = { showDietPreferenceDropdown = it }
+                    ) {
+                        OutlinedTextField(
+                            value = dietPreference.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Diet Preference") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showDietPreferenceDropdown) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = showDietPreferenceDropdown,
+                            onDismissRequest = { showDietPreferenceDropdown = false }
+                        ) {
+                            DietPreference.entries.forEach { pref ->
+                                DropdownMenuItem(
+                                    text = { Text(pref.displayName) },
+                                    onClick = {
+                                        dietPreference = pref
+                                        showDietPreferenceDropdown = false
                                     }
                                 )
                             }

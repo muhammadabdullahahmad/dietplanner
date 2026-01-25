@@ -10,14 +10,18 @@ import com.example.dietplannner.data.FamilyMember
 import com.example.dietplannner.data.MealType as LegacyMealType
 import com.example.dietplannner.data.WeeklyPlan
 import com.example.dietplannner.data.dao.DailyNutritionSummary
+import com.example.dietplannner.data.entities.ActivityLevel
+import com.example.dietplannner.data.entities.DietPreference
 import com.example.dietplannner.data.entities.FamilyMemberEntity
 import com.example.dietplannner.data.entities.FoodCategory
 import com.example.dietplannner.data.entities.FoodItem
+import com.example.dietplannner.data.entities.Gender
 import com.example.dietplannner.data.entities.MealEntry
 import com.example.dietplannner.data.entities.MealType
 import com.example.dietplannner.data.entities.UserProfile
 import com.example.dietplannner.data.entities.WaterIntake
 import com.example.dietplannner.data.entities.WeightLog
+import com.example.dietplannner.data.entities.WeightLossType
 import com.example.dietplannner.data.repository.DietRepository
 import com.example.dietplannner.util.DateUtils
 import com.example.dietplannner.util.NutritionCalculator
@@ -36,6 +40,18 @@ enum class MealMode {
     LIBRARY,
     CUSTOM
 }
+
+data class OnboardingState(
+    val name: String = "",
+    val age: Int = 25,
+    val gender: Gender = Gender.MALE,
+    val heightCm: Float = 170f,
+    val weightKg: Float = 70f,
+    val goalWeightKg: Float = 65f,
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
+    val weightLossType: WeightLossType = WeightLossType.BALANCED_WEIGHT_LOSS,
+    val dietPreference: DietPreference = DietPreference.PAKISTANI_FOOD
+)
 
 class DietPlannerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -58,6 +74,13 @@ class DietPlannerViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _isFirstLaunch = MutableStateFlow(true)
     val isFirstLaunch: StateFlow<Boolean> = _isFirstLaunch.asStateFlow()
+
+    // === Onboarding State ===
+    private val _onboardingState = MutableStateFlow(OnboardingState())
+    val onboardingState: StateFlow<OnboardingState> = _onboardingState.asStateFlow()
+
+    val isOnboardingComplete = repository.isOnboardingComplete()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // === New State for Nutrition Tracking ===
     private val _selectedDate = MutableStateFlow(DateUtils.todayString())
@@ -136,6 +159,85 @@ class DietPlannerViewModel(application: Application) : AndroidViewModel(applicat
                     _nutritionTargets.value = NutritionCalculator.calculateTargetsFromProfile(it)
                 }
             }
+        }
+    }
+
+    // === Onboarding Methods ===
+    fun updateOnboardingState(state: OnboardingState) {
+        _onboardingState.value = state
+    }
+
+    fun updateOnboardingName(name: String) {
+        _onboardingState.value = _onboardingState.value.copy(name = name)
+    }
+
+    fun updateOnboardingAge(age: Int) {
+        _onboardingState.value = _onboardingState.value.copy(age = age)
+    }
+
+    fun updateOnboardingGender(gender: Gender) {
+        _onboardingState.value = _onboardingState.value.copy(gender = gender)
+    }
+
+    fun updateOnboardingHeight(height: Float) {
+        _onboardingState.value = _onboardingState.value.copy(heightCm = height)
+    }
+
+    fun updateOnboardingWeight(weight: Float) {
+        _onboardingState.value = _onboardingState.value.copy(weightKg = weight)
+    }
+
+    fun updateOnboardingGoalWeight(weight: Float) {
+        _onboardingState.value = _onboardingState.value.copy(goalWeightKg = weight)
+    }
+
+    fun updateOnboardingActivityLevel(level: ActivityLevel) {
+        _onboardingState.value = _onboardingState.value.copy(activityLevel = level)
+    }
+
+    fun updateOnboardingWeightLossType(type: WeightLossType) {
+        _onboardingState.value = _onboardingState.value.copy(weightLossType = type)
+    }
+
+    fun updateOnboardingDietPreference(preference: DietPreference) {
+        _onboardingState.value = _onboardingState.value.copy(dietPreference = preference)
+    }
+
+    fun calculateOnboardingCalories(): Int {
+        val state = _onboardingState.value
+        val bmr = NutritionCalculator.calculateBMR(
+            state.weightKg,
+            state.heightCm,
+            state.age,
+            state.gender
+        )
+        val tdee = NutritionCalculator.calculateTDEE(bmr, state.activityLevel)
+        return NutritionCalculator.calculateDailyCalorieTarget(tdee, state.weightLossType)
+    }
+
+    fun saveOnboardingProfile() {
+        viewModelScope.launch {
+            val state = _onboardingState.value
+            val profile = UserProfile(
+                name = state.name,
+                age = state.age,
+                gender = state.gender,
+                heightCm = state.heightCm,
+                weightKg = state.weightKg,
+                goalWeightKg = state.goalWeightKg,
+                activityLevel = state.activityLevel,
+                weightLossType = state.weightLossType,
+                dietPreference = state.dietPreference,
+                onboardingCompleted = true
+            )
+            val targets = NutritionCalculator.calculateTargetsFromProfile(profile)
+            val updatedProfile = profile.copy(
+                dailyCalorieTarget = targets.dailyCalories,
+                dailyProteinTarget = targets.protein,
+                dailyCarbsTarget = targets.carbs,
+                dailyFatTarget = targets.fat
+            )
+            repository.updateUserProfile(updatedProfile)
         }
     }
 

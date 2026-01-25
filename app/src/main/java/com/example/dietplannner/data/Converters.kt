@@ -2,10 +2,11 @@ package com.example.dietplannner.data
 
 import androidx.room.TypeConverter
 import com.example.dietplannner.data.entities.ActivityLevel
-import com.example.dietplannner.data.entities.DietGoal
+import com.example.dietplannner.data.entities.DietPreference
 import com.example.dietplannner.data.entities.FoodCategory
 import com.example.dietplannner.data.entities.Gender
 import com.example.dietplannner.data.entities.MealType
+import com.example.dietplannner.data.entities.WeightLossType
 
 class Converters {
     // Gender
@@ -22,12 +23,19 @@ class Converters {
     @TypeConverter
     fun toActivityLevel(value: String): ActivityLevel = ActivityLevel.valueOf(value)
 
-    // DietGoal
+    // WeightLossType
     @TypeConverter
-    fun fromDietGoal(value: DietGoal): String = value.name
+    fun fromWeightLossType(value: WeightLossType): String = value.name
 
     @TypeConverter
-    fun toDietGoal(value: String): DietGoal = DietGoal.valueOf(value)
+    fun toWeightLossType(value: String): WeightLossType = WeightLossType.valueOf(value)
+
+    // DietPreference
+    @TypeConverter
+    fun fromDietPreference(value: DietPreference): String = value.name
+
+    @TypeConverter
+    fun toDietPreference(value: String): DietPreference = DietPreference.valueOf(value)
 
     // FoodCategory
     @TypeConverter

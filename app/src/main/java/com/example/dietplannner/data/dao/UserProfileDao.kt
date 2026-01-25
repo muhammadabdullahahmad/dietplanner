@@ -27,4 +27,10 @@ interface UserProfileDao {
 
     @Query("UPDATE user_profile SET weightKg = :weight WHERE id = 1")
     suspend fun updateWeight(weight: Float)
+
+    @Query("SELECT onboardingCompleted FROM user_profile WHERE id = 1")
+    fun isOnboardingComplete(): Flow<Boolean?>
+
+    @Query("UPDATE user_profile SET onboardingCompleted = 1 WHERE id = 1")
+    suspend fun markOnboardingComplete()
 }

@@ -1,9 +1,9 @@
 package com.example.dietplannner.util
 
 import com.example.dietplannner.data.entities.ActivityLevel
-import com.example.dietplannner.data.entities.DietGoal
 import com.example.dietplannner.data.entities.Gender
 import com.example.dietplannner.data.entities.UserProfile
+import com.example.dietplannner.data.entities.WeightLossType
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -35,16 +35,18 @@ object NutritionCalculator {
     }
 
     /**
-     * Calculate daily calorie target based on goal
-     * Lose: -500 calories (approx 0.5kg/week loss)
-     * Gain: +500 calories (approx 0.5kg/week gain)
-     * Maintain: same as TDEE
+     * Calculate daily calorie target based on weight loss type
+     * FAST_WEIGHT_LOSS: -750 calories (aggressive deficit)
+     * BALANCED_WEIGHT_LOSS: -500 calories (moderate deficit)
+     * HEALTHY_LIFESTYLE: same as TDEE (maintenance)
+     * MUSCLE_FAT_LOSS: -250 calories (mild deficit with higher protein)
      */
-    fun calculateDailyCalorieTarget(tdee: Int, goal: DietGoal): Int {
-        return when (goal) {
-            DietGoal.LOSE -> (tdee - 500).coerceAtLeast(1200) // Never go below 1200
-            DietGoal.GAIN -> tdee + 500
-            DietGoal.MAINTAIN -> tdee
+    fun calculateDailyCalorieTarget(tdee: Int, weightLossType: WeightLossType): Int {
+        return when (weightLossType) {
+            WeightLossType.FAST_WEIGHT_LOSS -> (tdee - 750).coerceAtLeast(1200)
+            WeightLossType.BALANCED_WEIGHT_LOSS -> (tdee - 500).coerceAtLeast(1200)
+            WeightLossType.HEALTHY_LIFESTYLE -> tdee
+            WeightLossType.MUSCLE_FAT_LOSS -> (tdee - 250).coerceAtLeast(1400)
         }
     }
 
@@ -54,8 +56,8 @@ object NutritionCalculator {
     fun calculateTargetsFromProfile(profile: UserProfile): NutritionTargets {
         val bmr = calculateBMR(profile.weightKg, profile.heightCm, profile.age, profile.gender)
         val tdee = calculateTDEE(bmr, profile.activityLevel)
-        val dailyCalories = calculateDailyCalorieTarget(tdee, profile.goal)
-        val macros = calculateMacros(dailyCalories, profile.goal)
+        val dailyCalories = calculateDailyCalorieTarget(tdee, profile.weightLossType)
+        val macros = calculateMacros(dailyCalories, profile.weightLossType)
 
         return NutritionTargets(
             bmr = bmr,
@@ -68,16 +70,18 @@ object NutritionCalculator {
     }
 
     /**
-     * Calculate macro split based on calories and goal
-     * Lose: Higher protein (30%), moderate carbs (40%), lower fat (30%)
-     * Gain: Moderate protein (25%), higher carbs (50%), moderate fat (25%)
-     * Maintain: Balanced (25% protein, 50% carbs, 25% fat)
+     * Calculate macro split based on calories and weight loss type
+     * FAST_WEIGHT_LOSS: Higher protein (35%), lower carbs (35%), moderate fat (30%)
+     * BALANCED_WEIGHT_LOSS: Moderate protein (30%), moderate carbs (40%), moderate fat (30%)
+     * HEALTHY_LIFESTYLE: Balanced (25% protein, 50% carbs, 25% fat)
+     * MUSCLE_FAT_LOSS: High protein (40%), moderate carbs (35%), lower fat (25%)
      */
-    fun calculateMacros(dailyCalories: Int, goal: DietGoal): MacroTargets {
-        val (proteinPercent, carbsPercent, fatPercent) = when (goal) {
-            DietGoal.LOSE -> Triple(0.30, 0.40, 0.30)
-            DietGoal.GAIN -> Triple(0.25, 0.50, 0.25)
-            DietGoal.MAINTAIN -> Triple(0.25, 0.50, 0.25)
+    fun calculateMacros(dailyCalories: Int, weightLossType: WeightLossType): MacroTargets {
+        val (proteinPercent, carbsPercent, fatPercent) = when (weightLossType) {
+            WeightLossType.FAST_WEIGHT_LOSS -> Triple(0.35, 0.35, 0.30)
+            WeightLossType.BALANCED_WEIGHT_LOSS -> Triple(0.30, 0.40, 0.30)
+            WeightLossType.HEALTHY_LIFESTYLE -> Triple(0.25, 0.50, 0.25)
+            WeightLossType.MUSCLE_FAT_LOSS -> Triple(0.40, 0.35, 0.25)
         }
 
         // Protein and carbs = 4 calories per gram, Fat = 9 calories per gram

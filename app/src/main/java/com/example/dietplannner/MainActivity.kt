@@ -4,10 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -28,6 +32,11 @@ import com.example.dietplannner.ui.screens.HomeScreen
 import com.example.dietplannner.ui.screens.AddFoodScreen
 import com.example.dietplannner.ui.screens.ProfileScreen
 import com.example.dietplannner.ui.screens.ProgressScreen
+import com.example.dietplannner.ui.screens.onboarding.GoalConfirmationScreen
+import com.example.dietplannner.ui.screens.onboarding.IntroductionScreen
+import com.example.dietplannner.ui.screens.onboarding.SplashScreen
+import com.example.dietplannner.ui.screens.onboarding.UserDetailsScreen
+import com.example.dietplannner.ui.screens.onboarding.WeightLossTypeScreen
 import com.example.dietplannner.ui.theme.DietPlannnerTheme
 import com.example.dietplannner.viewmodel.DietPlannerViewModel
 
@@ -39,6 +48,10 @@ class MainActivity : ComponentActivity() {
             DietPlannnerTheme {
                 val navController = rememberNavController()
                 val viewModel: DietPlannerViewModel = viewModel()
+
+                // Onboarding state
+                val isOnboardingComplete by viewModel.isOnboardingComplete.collectAsState()
+                val onboardingState by viewModel.onboardingState.collectAsState()
 
                 // Legacy state
                 val weeklyPlan by viewModel.weeklyPlan.collectAsState()
@@ -56,8 +69,22 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
 
-                // Determine if we should show bottom nav
-                val showBottomNav = currentRoute in bottomNavItems.map { it.route }
+                // Determine if we should show bottom nav (not during onboarding)
+                val isOnboardingRoute = currentRoute?.startsWith("onboarding") == true
+                val showBottomNav = currentRoute in bottomNavItems.map { it.route } && !isOnboardingRoute
+
+                // Show loading while checking onboarding status
+                if (isOnboardingComplete == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                    return@DietPlannnerTheme
+                }
+
+                val startDestination = if (isOnboardingComplete == true) "dashboard" else "onboarding/splash"
 
                 Scaffold(
                     bottomBar = {
@@ -79,9 +106,93 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     NavHost(
                         navController = navController,
-                        startDestination = "dashboard",
+                        startDestination = startDestination,
                         modifier = Modifier.padding(padding)
                     ) {
+                        // Onboarding Screens
+                        composable("onboarding/splash") {
+                            SplashScreen(
+                                onGetStarted = {
+                                    navController.navigate("onboarding/intro")
+                                }
+                            )
+                        }
+
+                        composable("onboarding/intro") {
+                            IntroductionScreen(
+                                onComplete = {
+                                    navController.navigate("onboarding/user_details")
+                                },
+                                onSkip = {
+                                    navController.navigate("onboarding/user_details")
+                                }
+                            )
+                        }
+
+                        composable("onboarding/user_details") {
+                            UserDetailsScreen(
+                                name = onboardingState.name,
+                                age = onboardingState.age,
+                                gender = onboardingState.gender,
+                                heightCm = onboardingState.heightCm,
+                                weightKg = onboardingState.weightKg,
+                                goalWeightKg = onboardingState.goalWeightKg,
+                                activityLevel = onboardingState.activityLevel,
+                                onNameChange = { viewModel.updateOnboardingName(it) },
+                                onAgeChange = { viewModel.updateOnboardingAge(it) },
+                                onGenderChange = { viewModel.updateOnboardingGender(it) },
+                                onHeightChange = { viewModel.updateOnboardingHeight(it) },
+                                onWeightChange = { viewModel.updateOnboardingWeight(it) },
+                                onGoalWeightChange = { viewModel.updateOnboardingGoalWeight(it) },
+                                onActivityLevelChange = { viewModel.updateOnboardingActivityLevel(it) },
+                                onContinue = {
+                                    navController.navigate("onboarding/weight_loss_type")
+                                },
+                                onBack = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
+                        composable("onboarding/weight_loss_type") {
+                            WeightLossTypeScreen(
+                                selectedType = onboardingState.weightLossType,
+                                selectedPreference = onboardingState.dietPreference,
+                                onTypeChange = { viewModel.updateOnboardingWeightLossType(it) },
+                                onPreferenceChange = { viewModel.updateOnboardingDietPreference(it) },
+                                onContinue = {
+                                    navController.navigate("onboarding/confirmation")
+                                },
+                                onBack = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
+                        composable("onboarding/confirmation") {
+                            GoalConfirmationScreen(
+                                name = onboardingState.name,
+                                age = onboardingState.age,
+                                gender = onboardingState.gender,
+                                heightCm = onboardingState.heightCm,
+                                weightKg = onboardingState.weightKg,
+                                goalWeightKg = onboardingState.goalWeightKg,
+                                activityLevel = onboardingState.activityLevel,
+                                weightLossType = onboardingState.weightLossType,
+                                dietPreference = onboardingState.dietPreference,
+                                calculatedCalories = viewModel.calculateOnboardingCalories(),
+                                onCreatePlan = {
+                                    viewModel.saveOnboardingProfile()
+                                    navController.navigate("dashboard") {
+                                        popUpTo("onboarding/splash") { inclusive = true }
+                                    }
+                                },
+                                onBack = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
                         // Dashboard (new home with nutrition tracking)
                         composable("dashboard") {
                             DashboardScreen(

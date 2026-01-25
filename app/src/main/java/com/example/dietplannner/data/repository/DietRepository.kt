@@ -27,6 +27,13 @@ class DietRepository(private val database: DietPlannerDatabase) {
         database.userProfileDao().updateTargets(calories, protein, carbs, fat)
     }
 
+    // Onboarding
+    fun isOnboardingComplete(): Flow<Boolean?> = database.userProfileDao().isOnboardingComplete()
+
+    suspend fun markOnboardingComplete() {
+        database.userProfileDao().markOnboardingComplete()
+    }
+
     // Food Items
     fun getAllFoods(): Flow<List<FoodItem>> = database.foodItemDao().getAllFoods()
 
